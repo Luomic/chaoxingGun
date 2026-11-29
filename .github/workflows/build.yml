@@ -69,22 +69,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -uo pipefail
-          body="构建失败 $GITHUB_SHA"$'\n\n'
+          out=/tmp/failure.md
+          : > "$out"
 
-          for f in logs/*.log; do
-            [ -f "$f" ] || continue
-            body+="### \`$f\`"$'\n```'"$'\n'
-            body+="$(grep -nE 'error:|Error |FAILED|undefined reference|No such file|not found' "$f" | tail -n 60)"
-            body+=$'\n```\n\n'
-          done
+          {
+            echo "构建失败 $GITHUB_SHA"
+            echo
+            for f in logs/*.log; do
+              [ -f "$f" ] || continue
+              echo '### `'"$f"'`'
+              echo '```'
+              grep -nE 'error:|Error |FAILED|undefined reference|No such file|fatal' "$f" | tail -n 60 || true
+              echo '```'
+              echo
+            done
+          } > "$out" || true
 
-          printf '%s' "$body" >> "$GITHUB_STEP_SUMMARY"
+          cat "$out" >> "$GITHUB_STEP_SUMMARY" || true
 
-          if [ -n "${GH_TOKEN:-}" ]; then
-            printf '%s' "$body" > /tmp/body.md
+          if [ -s "$out" ] && [ -n "${GH_TOKEN:-}" ]; then
             gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" \
-              -F body=@/tmp/body.md --jq .id || true
+              -f body="$(cat "$out")" --jq .id || true
           fi
 
       - name: Verify 16 KB page alignment
