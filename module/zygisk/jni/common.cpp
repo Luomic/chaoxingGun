@@ -161,18 +161,11 @@ long raw_syscall6(long nr, long a1, long a2, long a3, long a4, long a5, long a6)
     return x0;
 
 #elif defined(__arm__)
-    register long r7 __asm__("r7") = nr;
-    register long r0 __asm__("r0") = a1;
-    register long r1 __asm__("r1") = a2;
-    register long r2 __asm__("r2") = a3;
-    register long r3 __asm__("r3") = a4;
-    register long r4 __asm__("r4") = a5;
-    register long r5 __asm__("r5") = a6;
-    __asm__ volatile("svc #0"
-                     : "+r"(r0)
-                     : "r"(r7), "r"(r1), "r"(r2), "r"(r3), "r"(r4), "r"(r5)
-                     : "memory", "cc");
-    return r0;
+    // 32 位 ARM 这里不能照抄 arm64 的写法：Thumb 下 r7 是保留的帧指针，
+    // clang 直接报 "write to reserved register 'R7'"。
+    // 退回 libc 的 syscall()——它的实现是纯 asm 直发 svc，不经过 PLT，
+    // 所以不会被我们自己装的 GOT hook 拦回来（我们也不 hook 自己这个库）。
+    return (long)syscall(nr, a1, a2, a3, a4, a5, a6);
 
 #elif defined(__x86_64__)
     long ret;

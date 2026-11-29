@@ -10,8 +10,8 @@
 
 ## 编译
 
-**正常情况不要本地编。** 推 tag 让 `.github/workflows/build.yml` 出包，四个 ABI
-一次齐活，产物挂在 Release 上。
+**正常情况不要本地编。** 推 tag 让 `.github/workflows/build.yml` 出包，
+`arm64-v8a` 和 `x86_64` 一次齐活，产物挂在 Release 上。
 
 只有改 C++ 需要快速验证时才在本地跑：
 

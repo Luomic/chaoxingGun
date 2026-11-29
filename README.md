@@ -24,7 +24,7 @@ git push origin v1.0.0
 
 不想打 tag 就在 Actions 页面手动点 `Run workflow`，产物在 run 页面的 Artifacts 里。
 
-工作流做的事：拉 NDK r28c → 用 CMake 编 `arm64-v8a` / `armeabi-v7a` / `x86_64` / `x86`
+工作流做的事：拉 NDK r28c → 用 CMake 编 `arm64-v8a` 和 `x86_64`
 → 检查 LOAD 段是否 16 KB 对齐 → 拼成 Magisk 刷机包 → 上传。
 包里只有脚本和 `.so`，不带源码。
 
