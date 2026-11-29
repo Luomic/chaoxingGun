@@ -27,10 +27,6 @@ target_compile_options(hidekit PRIVATE
     -fdata-sections
 )
 
-target_compile_definitions(hidekit PRIVATE
-    HK_VERSION="1.0.0"
-)
-
 # Android 15 起 16 KB page size 是硬要求，Android 17 上更是默认。
 # 不加 max-page-size=16384 的话，库在 16K 内核上根本映射不起来。
 target_link_options(hidekit PRIVATE
