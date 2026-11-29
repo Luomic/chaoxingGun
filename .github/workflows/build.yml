@@ -1,0 +1,130 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  NDK_VERSION: r28c
+  # 编译用的 platform 不需要等于目标系统版本。
+  # 模块只用到 svc 直发的老系统调用，用 android-35 的头文件编出来的库在 API 37 上一样跑。
+  ANDROID_PLATFORM: android-35
+  ABIS: "arm64-v8a armeabi-v7a x86_64 x86"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache NDK
+        id: ndk
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/android-ndk-${{ env.NDK_VERSION }}
+          key: ndk-${{ env.NDK_VERSION }}-linux-x86_64
+
+      - name: Download NDK
+        if: steps.ndk.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          url="https://dl.google.com/android/repository/android-ndk-${NDK_VERSION}-linux.zip"
+          echo "downloading $url"
+          curl -fsSL "$url" -o "$RUNNER_TEMP/ndk.zip"
+          unzip -q "$RUNNER_TEMP/ndk.zip" -d "$RUNNER_TEMP"
+          rm -f "$RUNNER_TEMP/ndk.zip"
+          test -d "$RUNNER_TEMP/android-ndk-$NDK_VERSION"
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          NDK="$RUNNER_TEMP/android-ndk-${NDK_VERSION}"
+
+          for abi in $ABIS; do
+            echo "::group::build $abi"
+            cmake -S module/zygisk -B "build/$abi" \
+              -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$abi" \
+              -DANDROID_PLATFORM="$ANDROID_PLATFORM" \
+              -DANDROID_STL=c++_static \
+              -DCMAKE_BUILD_TYPE=Release
+            cmake --build "build/$abi" --parallel "$(nproc)"
+            echo "::endgroup::"
+          done
+
+      - name: Verify 16 KB page alignment
+        run: |
+          set -euo pipefail
+          fail=0
+          for abi in $ABIS; do
+            so="module/zygisk/out/$abi/$abi.so"
+            if [ ! -f "$so" ]; then
+              echo "::error::missing $so"
+              fail=1
+              continue
+            fi
+            # Android 15 起 16 KB page size 是硬要求，LOAD 段对齐必须是 0x4000
+            if readelf -lW "$so" | grep '^  LOAD' | grep -q '0x4000'; then
+              echo "ok   $so"
+            else
+              echo "::warning::$so 没有 16 KB 对齐，在 16K 内核上可能装载失败"
+            fi
+          done
+          exit "$fail"
+
+      - name: Package module zip
+        id: pkg
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/stage"
+          rm -rf "$stage"
+          mkdir -p "$stage/zygisk"
+
+          # 模块脚本：刻意不带 zygisk/jni 下的源码，刷进去的包里不该有这些
+          for f in module.prop customize.sh common.sh post-fs-data.sh \
+                   service.sh uninstall.sh sepolicy.rule hidekit.conf.example; do
+            cp "module/$f" "$stage/$f"
+          done
+
+          # 编译产物：Zygisk 按 zygisk/<abi>.so 固定路径 dlopen，文件名不能改
+          for abi in $ABIS; do
+            cp "module/zygisk/out/$abi/$abi.so" "$stage/zygisk/$abi.so"
+          done
+
+          version="$(sed -n 's/^version=//p' module/module.prop | head -n1)"
+          name="HideKit-${version}-${GITHUB_SHA:0:7}.zip"
+
+          ( cd "$stage" && zip -r9 "$GITHUB_WORKSPACE/$name" . -x '.*' )
+          ( cd "$GITHUB_WORKSPACE" && sha256sum "$name" > SHA256SUMS.txt )
+
+          echo "zip=$name" >> "$GITHUB_OUTPUT"
+          unzip -l "$GITHUB_WORKSPACE/$name"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hidekit-module
+          path: |
+            ${{ steps.pkg.outputs.zip }}
+            SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" \
+            "${{ steps.pkg.outputs.zip }}" SHA256SUMS.txt \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes

@@ -1,0 +1,51 @@
+# HideKit 配置文件
+# 装到 /data/adb/hidekit/hidekit.conf
+# 格式固定为 KEY=VALUE，不带引号、不带空格、不带 export。
+# shell 侧会 source 它，native 侧（companion）按同样的规则解析。
+
+# ---- 调试 ----
+# 1 = 往 /data/adb/hidekit/hidekit.log 写日志
+HK_VERBOSE=0
+
+# ---- 目标进程 ----
+# 逗号分隔的包名。子进程（com.foo.bar:push）会自动命中。
+# 留空 + HK_ALL=1 表示对所有 App 生效（不建议，成本高且容易崩 App）
+HK_TARGETS=com.example.app
+HK_ALL=0
+
+# ---- native 层 ----
+# 1 = 装 ptrace / open* / syscall / dlopen 的 GOT hook
+HK_NATIVE=1
+# 1 = 对目标进程强制触发 Magisk 的 unmount（等价 zygsik FORCE_DENYLIST_UNMOUNT）
+HK_FORCE_UNMOUNT=1
+# 1 = 过滤 /proc/self/maps、mountinfo 等里的 Magisk 相关行
+HK_HIDE_MOUNTS=1
+# 1 = 让 /dev/qemu_pipe 之类的节点在 open 时直接 ENOENT
+HK_HIDE_QEMU_PATHS=1
+
+# ---- 属性层（post-fs-data.sh 执行，重启才生效）----
+# 1 = 清掉 QEMU 相关属性
+HK_HIDE_QEMU=1
+# 1 = 改写 ro.build.tags / ro.build.type / ro.debuggable / ro.secure
+HK_HARDEN_BUILD=1
+
+# ---- 需要伪装成别的机型时才开 ----
+# 开了就必须把下面几项填全，否则 fingerprint 前后不自洽反而更显眼
+HK_SPOOF_PRODUCT=0
+HK_PRODUCT_BRAND=
+HK_PRODUCT_MANUFACTURER=
+HK_PRODUCT_MODEL=
+HK_PRODUCT_DEVICE=
+HK_PRODUCT_NAME=
+HK_BUILD_FINGERPRINT=
+HK_BUILD_DESCRIPTION=
+HK_BUILD_FLAVOR=
+# 真机 SoC 平台名，例如 qcom / mt6789 / exynos990
+HK_HARDWARE=
+HK_EGL=
+HK_VULKAN=
+HK_GRALLOC=
+
+# ---- 额外丢弃关键字 ----
+# 追加到 builtin 列表后面，逗号分隔
+HK_EXTRA_TOKENS=

@@ -1,0 +1,16 @@
+# 构建产物
+build/
+build-*/
+module/zygisk/out/
+*.o
+*.a
+*.so
+
+# 打包产物
+HideKit-*.zip
+SHA256SUMS.txt
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store

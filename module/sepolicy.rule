@@ -1,0 +1,12 @@
+# HideKit — 额外 SELinux 规则
+#
+# 这里故意什么都不写。
+#
+# companion socket 的权限由 Magisk 在 zygote 域上自动放行
+# （zygisk 的 socket 走的是 init 预先声明的 unix socket 标签），
+# 不需要额外 allow。乱加规则是开机循环重启最常见的原因之一。
+#
+# 如果你的设备上 companion 连不上（hidekit.log 里出现 companion fail），
+# 再把下面这行取消注释，并且只加这一条：
+#
+# allow zygote system_file dir { search read open getattr }

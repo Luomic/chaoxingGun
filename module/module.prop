@@ -1,0 +1,6 @@
+id=hidekit
+name=HideKit
+version=v1.0.0
+versionCode=1
+author=hidekit
+description=属性层抹掉 QEMU/ro.build 特征，Zygisk 侧清理 Magisk 挂载痕迹，native 层接管 ptrace 与 /proc/self/maps 探测。目标 Android 17 (API 37)。
