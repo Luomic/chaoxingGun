@@ -1,0 +1,14 @@
+# 统一 LF。Windows 上 core.autocrlf 会把 .sh 存成 CRLF，
+# 进了刷机包在 Android 上会报 "not found" 或 "$'\r': command not found"。
+* text=auto eol=lf
+
+*.sh     text eol=lf
+*.prop   text eol=lf
+*.yml    text eol=lf
+*.cpp    text eol=lf
+*.hpp    text eol=lf
+*.txt    text eol=lf
+*.md     text eol=lf
+
+*.zip    binary
+*.so     binary
