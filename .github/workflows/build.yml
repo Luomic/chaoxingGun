@@ -62,23 +62,30 @@ jobs:
             echo "::endgroup::"
           done
 
-      # 公共仓库的 job log 接口要鉴权，失败时把关键片段写进 summary，
-      # 这样不登 GitHub 也能从 run 页面直接看到错在哪。
+      # 公共仓库的 job log 接口要鉴权，失败时把错误行同时写进
+      # job summary 和 commit comment，两条路都能不登录就看到。
       - name: Dump failure log
         if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          {
-            echo "## 构建失败"
-            echo
-            for f in logs/*.log; do
-              [ -f "$f" ] || continue
-              echo "### \`$f\`"
-              echo '```'
-              grep -nE 'error|Error|ERROR|FAILED|not found|No such' "$f" | tail -n 80 || true
-              echo '```'
-              echo
-            done
-          } >> "$GITHUB_STEP_SUMMARY"
+          set -uo pipefail
+          body="构建失败 $GITHUB_SHA"$'\n\n'
+
+          for f in logs/*.log; do
+            [ -f "$f" ] || continue
+            body+="### \`$f\`"$'\n```'"$'\n'
+            body+="$(grep -nE 'error:|Error |FAILED|undefined reference|No such file|not found' "$f" | tail -n 60)"
+            body+=$'\n```\n\n'
+          done
+
+          printf '%s' "$body" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "${GH_TOKEN:-}" ]; then
+            printf '%s' "$body" > /tmp/body.md
+            gh api -X POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" \
+              -F body=@/tmp/body.md --jq .id || true
+          fi
 
       - name: Verify 16 KB page alignment
         run: |
